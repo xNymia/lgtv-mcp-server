@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+config.json
+channels.json
+.pytest_cache/

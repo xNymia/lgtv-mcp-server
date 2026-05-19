@@ -1,0 +1,6 @@
+{
+  "host": "192.168.1.123",
+  "client_key": "your-lg-webos-client-key",
+  "mac": "AA:BB:CC:DD:EE:FF",
+  "broadcast": "192.168.1.255"
+}
