@@ -18,6 +18,20 @@ It exposes tools for power, apps, volume/audio, inputs, channels, media controls
 - Browser URL open/close
 - TV screenshots and notifications
 
+## Fork adjustments
+
+This fork changes the upstream behaviour in the following ways.
+
+### Web browser lockdown
+
+The TV is a separate device on your network, so an agent driving its browser would bypass the agent's own web access controls. To prevent that:
+
+- `tv_open_url` is disabled (commented out in `server.py`). `tv_close_web` is kept.
+- `tv_launch_app`, `tv_launch_app_with_params` and `tv_launch_app_with_content` refuse app IDs in `BLOCKED_APP_IDS` (`com.webos.app.browser`) and return an error without contacting the TV.
+- `tv_take_screenshot` refuses while a blocked app is in the foreground.
+
+This is not a complete control: the browser may still be reachable through on-screen menus with the remote, pointer and text tools, or through apps with their own web views. For a hard guarantee, restrict the TV's internet access at your router or DNS.
+
 ## Requirements
 
 - Python 3.10+
