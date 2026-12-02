@@ -7,6 +7,22 @@ from lgtv_client import tv_call, wake_on_lan
 mcp = FastMCP("lgtv")
 
 
+# --- Browser lockdown ---
+# The agent must not be able to browse the web via the TV, which would bypass
+# the agent's own web access controls. Launch tools refuse these app IDs and
+# screenshots are refused while one of them is in the foreground.
+BLOCKED_APP_IDS = frozenset({"com.webos.app.browser"})
+
+
+def _is_blocked_app(app_id) -> bool:
+    return isinstance(app_id, str) and app_id.strip().lower() in BLOCKED_APP_IDS
+
+
+def _blocked_app_error(app_id: str) -> str:
+    import json as _json
+    return _json.dumps({"error": f"App '{app_id}' is blocked by this MCP server (web browser access is disabled)."})
+
+
 # --- Power ---
 
 @mcp.tool()
@@ -75,7 +91,9 @@ def tv_screen_on() -> str:
 
 @mcp.tool()
 def tv_launch_app(app_id: str) -> str:
-    """Launch an app by ID (e.g. 'netflix', 'youtube.leanback.v4')."""
+    """Launch an app by ID (e.g. 'netflix', 'youtube.leanback.v4'). The web browser cannot be launched."""
+    if _is_blocked_app(app_id):
+        return _blocked_app_error(app_id)
     return tv_call(lambda c: c.launch_app(app_id))
 
 
@@ -84,7 +102,10 @@ def tv_launch_app_with_params(app_id: str, params: str) -> str:
     """Launch an app with extra parameters (JSON string). Examples:
     - Settings picture mode: app_id='com.palm.app.settings', params='{"target": "PictureMode"}'
     - Hidden menu (3x MUTE): app_id='com.webos.app.tvhotkey', params='{"activateType": "mute-hidden-action"}'
+    The web browser cannot be launched.
     """
+    if _is_blocked_app(app_id):
+        return _blocked_app_error(app_id)
     import json as _json
     p = _json.loads(params)
     return tv_call(lambda c: c.launch_app_with_params(app_id, p))
@@ -92,7 +113,9 @@ def tv_launch_app_with_params(app_id: str, params: str) -> str:
 
 @mcp.tool()
 def tv_launch_app_with_content(app_id: str, content_id: str) -> str:
-    """Launch an app with a specific content ID (e.g. deep-link to a specific video)."""
+    """Launch an app with a specific content ID (e.g. deep-link to a specific video). The web browser cannot be launched."""
+    if _is_blocked_app(app_id):
+        return _blocked_app_error(app_id)
     return tv_call(lambda c: c.launch_app_with_content_id(app_id, content_id))
 
 
@@ -522,16 +545,23 @@ def tv_set_energy_saving(mode: str) -> str:
 
 @mcp.tool()
 def tv_take_screenshot() -> str:
-    """Take a screenshot of the TV screen (960x540 JPG). Returns base64-encoded image data."""
-    return tv_call(lambda c: c.take_screenshot())
+    """Take a screenshot of the TV screen (960x540 JPG). Returns base64-encoded image data.
+    Refused while the web browser is in the foreground."""
+    async def _screenshot(c):
+        current = await c.get_current_app()
+        if _is_blocked_app(current):
+            return {"error": "Screenshot refused: the web browser is in the foreground."}
+        return await c.take_screenshot()
+    return tv_call(_screenshot)
 
 
 # --- Web Browser ---
 
-@mcp.tool()
-def tv_open_url(url: str) -> str:
-    """Open a URL in the TV's built-in web browser."""
-    return tv_call(lambda c: c.open_url(url))
+# Disabled: lets the agent browse the web via the TV, bypassing its web access controls.
+# @mcp.tool()
+# def tv_open_url(url: str) -> str:
+#     """Open a URL in the TV's built-in web browser."""
+#     return tv_call(lambda c: c.open_url(url))
 
 
 @mcp.tool()
